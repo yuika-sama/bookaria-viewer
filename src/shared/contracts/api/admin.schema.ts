@@ -28,7 +28,11 @@ import {
     UserRoleSchema,
     UserStatusSchema,
 } from '../enums.schema';
-import { UploadSignatureSchema } from './assets.schema';
+import {
+    LibraryAssetAttributionSchema,
+    ModelThumbnailDataUrlSchema,
+    UploadSignatureSchema,
+} from './assets.schema';
 import { EmailSchema, NewPasswordSchema } from './auth.schema';
 
 // --- Dashboard -----------------------------------------------------------------------------------
@@ -185,13 +189,9 @@ export const LibraryAssetsQuerySchema = PaginationQuerySchema.extend({
 export type LibraryAssetsQuery = z.infer<typeof LibraryAssetsQuerySchema>;
 
 /** Shared assets must carry a license and the original author (database CHECK). */
-export const CreateLibraryAssetBodySchema = z.object({
+export const CreateLibraryAssetBodySchema = LibraryAssetAttributionSchema.extend({
     assetId: IdSchema,
     name: shortText(150),
-    categoryId: IdSchema.nullable().optional(),
-    license: shortText(50),
-    authorName: shortText(150),
-    sourceUrl: HttpUrlSchema.optional(),
     tags: z.array(shortText(30)).max(20).default([]),
 });
 export type CreateLibraryAssetBody = z.infer<typeof CreateLibraryAssetBodySchema>;
@@ -204,6 +204,7 @@ export const UpdateLibraryAssetBodySchema = z
         authorName: shortText(150).optional(),
         sourceUrl: HttpUrlSchema.nullable().optional(),
         tags: z.array(shortText(30)).max(20).optional(),
+        thumbnail: ModelThumbnailDataUrlSchema.optional(),
     })
     .refine((b) => Object.values(b).some((v) => v !== undefined), {
         error: 'Cần gửi ít nhất một trường để sửa',
