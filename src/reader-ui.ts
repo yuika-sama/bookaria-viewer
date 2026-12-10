@@ -94,6 +94,7 @@ export function createReaderUI(choose: (index: number) => void) {
     const menu = element<HTMLDetailsElement>('reader-menu');
     let pageLoadingTimer: ReturnType<typeof setTimeout> | undefined;
     let loadingCompletion: (() => void) | undefined;
+    let loadingDoneCallbacks: Array<() => void> = [];
     function pageLoading(message?: string) {
         clearTimeout(pageLoadingTimer);
         element('page-loading').hidden = true;
@@ -105,11 +106,16 @@ export function createReaderUI(choose: (index: number) => void) {
             }, 250);
         }
     }
-    function loading(message?: string) {
+    function loading(message?: string, onDone?: () => void) {
         const active = message !== undefined;
         const host = element('reader-loading');
         if (!active) {
-            if (loadingCompletion || host.hidden) return;
+            if (host.hidden) {
+                onDone?.();
+                return;
+            }
+            if (onDone) loadingDoneCallbacks.push(onDone);
+            if (loadingCompletion) return;
             loadingCompletion = finishLoadingAnimation(host, () => {
                 loadingCompletion = undefined;
                 main.dataset.loading = 'false';
@@ -126,11 +132,15 @@ export function createReaderUI(choose: (index: number) => void) {
                     document
                         .querySelector<HTMLElement>('#viewport canvas')
                         ?.focus({ preventScroll: true });
+                const callbacks = loadingDoneCallbacks;
+                loadingDoneCallbacks = [];
+                for (const callback of callbacks) callback();
             });
             return;
         }
         loadingCompletion?.();
         loadingCompletion = undefined;
+        loadingDoneCallbacks = [];
         const wasHidden = host.hidden;
         main.dataset.loading = 'true';
         host.hidden = false;
@@ -286,7 +296,7 @@ export function createReaderUI(choose: (index: number) => void) {
         if (colorSchemeMeta) colorSchemeMeta.content = scheme;
     };
     const setThemeColorMeta = (dark: boolean) => {
-        if (themeColorMeta) themeColorMeta.content = dark ? '#111113' : '#ffffff';
+        if (themeColorMeta) themeColorMeta.content = dark ? '#0f0f0f' : '#ffffff';
     };
     const applyTheme = (dark: boolean, scheme?: 'light dark' | 'light' | 'dark') => {
         const root = document.documentElement;
@@ -399,7 +409,7 @@ export function createReaderUI(choose: (index: number) => void) {
         button.type = 'button';
         button.className = grid
             ? 'reader-button grid-page min-w-0 flex-col gap-2 rounded-xl p-2 aria-[current=page]:outline-2 aria-[current=page]:-outline-offset-1 aria-[current=page]:outline-reader-ink'
-            : 'reader-button page-thumb relative h-[54px] min-h-[54px] w-[46px] shrink-0 overflow-hidden rounded-xl border-reader-line bg-white p-[5px] text-[#1c2024] hover:border-reader-muted hover:bg-white aria-[current=page]:outline-2 aria-[current=page]:-outline-offset-1 aria-[current=page]:outline-reader-ink min-[601px]:h-[58px] min-[601px]:min-h-[58px] min-[601px]:w-[52px]';
+            : 'reader-button page-thumb relative h-[54px] min-h-[54px] w-[46px] shrink-0 overflow-hidden rounded-xl border-reader-line bg-white p-[5px] text-[#242424] hover:border-reader-muted hover:bg-white aria-[current=page]:outline-2 aria-[current=page]:-outline-offset-1 aria-[current=page]:outline-reader-ink min-[601px]:h-[58px] min-[601px]:min-h-[58px] min-[601px]:w-[52px]';
         button.setAttribute(
             'aria-label',
             `Trang ${index + 1}${page.title ? `: ${page.title}` : ''}`,
@@ -437,6 +447,7 @@ export function createReaderUI(choose: (index: number) => void) {
     return {
         dispose() {
             loadingCompletion?.();
+            loadingDoneCallbacks = [];
             clearTimeout(statusTimer);
             clearTimeout(pageLoadingTimer);
         },
